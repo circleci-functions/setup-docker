@@ -42,7 +42,7 @@ func run(ctx context.Context, client *sdk.Client) error {
 			"hadolint_version":           install.DefaultHadolintVersion,
 			"probe_image":                health.DefaultProbeImage,
 		},
-		functionyaml.Embed(),
+		functionyaml.Embed(outputs...),
 	)
 	kCtx.BindTo(ctx, (*context.Context)(nil))
 	kCtx.Bind(client)
