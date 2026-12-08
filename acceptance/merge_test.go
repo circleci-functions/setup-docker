@@ -131,7 +131,8 @@ func TestAcceptance_Merge(t *testing.T) {
 	assert.Check(t, platformSet["linux/arm64"], "linux/arm64 not in index: %v", platforms)
 }
 
-// TestAcceptance_FanOut exercises the full fan-out pattern using ttl.sh.
+// TestAcceptance_FanOut exercises the full fan-out pattern against a registry
+// each job runs locally, with its storage handed on through the workspace.
 // Phase "build" builds natively and persists a digest file.
 // Phase "merge" attaches the digests and creates the multi-arch tag.
 func TestAcceptance_FanOut(t *testing.T) {

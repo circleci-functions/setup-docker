@@ -31,6 +31,21 @@ executors:
     resource_class: windows.medium
 
 commands:
+  fanout-registry:
+    description: >-
+      Start a plain-HTTP registry on localhost:5000 that keeps its storage in a
+      workspace directory, so the fan-out jobs can hand images to each other.
+    parameters:
+      storage:
+        type: string
+    steps:
+      - run:
+          name: Start a local registry
+          command: |
+            mkdir -p "<< parameters.storage >>"
+            docker run -d -p 5000:5000 -v "$PWD/<< parameters.storage >>:/var/lib/registry" registry:2
+            timeout 30 sh -c 'until curl -sf http://localhost:5000/v2/; do sleep 1; done'
+
   smoke:
     description: >-
       Run the packaged acceptance suite on this executor's real PATH, then
@@ -228,14 +243,16 @@ jobs:
 
   fanout-amd64:
     executor: machine
-    environment:
-      SETUP_DOCKER_TEST_FANOUT_IMAGE: ttl.sh/setup-docker-acc-<< pipeline.id >>
+    environment: &fanout-build-env
+      SETUP_DOCKER_TEST_FANOUT_IMAGE: localhost:5000/setup-docker-acc
       SETUP_DOCKER_TEST_FANOUT_PHASE: build
       SETUP_DOCKER_TEST_DIGESTS_DIR: digests
     steps:
       - attach_workspace:
           at: .
       - run: mkdir -p digests
+      - fanout-registry:
+          storage: registry/amd64
       - smoke:
           platform: linux/amd64
           run: TestAcceptance_FanOut
@@ -243,19 +260,19 @@ jobs:
           root: .
           paths:
             - digests
+            - registry/amd64
 
   fanout-arm64:
     machine:
       image: ubuntu-2404:current
     resource_class: arm.medium
-    environment:
-      SETUP_DOCKER_TEST_FANOUT_IMAGE: ttl.sh/setup-docker-acc-<< pipeline.id >>
-      SETUP_DOCKER_TEST_FANOUT_PHASE: build
-      SETUP_DOCKER_TEST_DIGESTS_DIR: digests
+    environment: *fanout-build-env
     steps:
       - attach_workspace:
           at: .
       - run: mkdir -p digests
+      - fanout-registry:
+          storage: registry/arm64
       - smoke:
           platform: linux/arm64
           run: TestAcceptance_FanOut
@@ -263,17 +280,27 @@ jobs:
           root: .
           paths:
             - digests
+            - registry/arm64
 
   fanout-merge:
-    docker:
-      - image: cimg/base:stable
+    executor: machine
     environment:
-      SETUP_DOCKER_TEST_FANOUT_IMAGE: ttl.sh/setup-docker-acc-<< pipeline.id >>
+      SETUP_DOCKER_TEST_FANOUT_IMAGE: localhost:5000/setup-docker-acc
       SETUP_DOCKER_TEST_FANOUT_PHASE: merge
       SETUP_DOCKER_TEST_DIGESTS_DIR: digests
     steps:
       - attach_workspace:
           at: .
+      # Registry storage is keyed by digest, and the builds push no tags, so
+      # the two platforms' storage combines without conflicts.
+      - run:
+          name: Combine the platforms' registry storage
+          command: |
+            mkdir -p registry/merged
+            sudo cp -a registry/amd64/. registry/merged/
+            sudo cp -an registry/arm64/. registry/merged/
+      - fanout-registry:
+          storage: registry/merged
       - smoke:
           platform: linux/amd64
           run: TestAcceptance_FanOut
