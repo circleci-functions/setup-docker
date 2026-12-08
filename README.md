@@ -360,6 +360,28 @@ The merge job needs no Docker daemon (`setup_remote_docker` is not required).
 | `digest-file` | | Write the digest of the merged image to this path. |
 | `retries` | `3` | Times to retry a failed merge. |
 
+## Outputs
+
+`build` and `merge` set these outputs for later steps in the job:
+
+| Output | Type | Set by | Description |
+|---|---|---|---|
+| `digest` | string | `build`, `merge` | Digest of the image that was built or merged, e.g. `sha256:...`. Not set when the Windows classic builder builds without `push`. |
+| `image-refs` | list | `build`, `merge` | The image references that were built or merged, e.g. `myorg/app:latest`. |
+
+Give the step an `id`, then read an output in a later step with
+`${{ steps.<id>.outputs.<name> }}`:
+
+```yaml
+      - setup-docker/build:
+          id: build
+          with:
+            image: myorg/app
+            tags: latest
+            push: true
+      - run: echo "Pushed ${{ steps.build.outputs.image-refs[0] }}@${{ steps.build.outputs.digest }}"
+```
+
 ## Checking a built image's health
 
 `setup-docker/health` starts an image, waits until it's healthy, and removes the
