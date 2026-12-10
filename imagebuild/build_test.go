@@ -457,3 +457,12 @@ func TestFinaliseBuild_DigestFileWrittenWhenNotPushed(t *testing.T) {
 	assert.NilError(t, err)
 	assert.Equal(t, string(data), "sha256:deadbeef")
 }
+
+func TestBuildSummary(t *testing.T) {
+	p := plan{refs: []string{"ghcr.io/myorg/app:abc123"}, repository: "ghcr.io/myorg/app"}
+	const digest = "sha256:deadbeef"
+
+	assert.Equal(t, buildSummary(Flags{}, p, digest), "setup-docker: built ghcr.io/myorg/app:abc123")
+	assert.Equal(t, buildSummary(Flags{Push: true}, p, digest), "setup-docker: built ghcr.io/myorg/app:abc123 and pushed")
+	assert.Equal(t, buildSummary(Flags{PushByDigest: true}, p, digest), "setup-docker: pushed ghcr.io/myorg/app@sha256:deadbeef")
+}

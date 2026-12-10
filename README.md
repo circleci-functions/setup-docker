@@ -248,7 +248,7 @@ cache in a registry instead, use `cache-from` and `cache-to`:
 | `context` | `.` | Build context directory. |
 | `target` | | Build stage to stop at. |
 | `platforms` | | Target platforms, comma separated, e.g. `linux/amd64,linux/arm64`. |
-| `push` | | Push the image after building. |
+| `push` | | Push the image after building. Without `push` or `push-by-digest`, the `digest` and `digest-ref` outputs are not set. |
 | `load` | `auto` | Load into the Docker engine. `auto` loads single-platform non-push builds. |
 | `build-args` | | Build arguments, one `KEY=VALUE` per line. |
 | `labels` | | Image labels, one `KEY=VALUE` per line. |
@@ -262,8 +262,8 @@ cache in a registry instead, use `cache-from` and `cache-to`:
 | `sbom-file` | | Also write the SBOM (SPDX JSON) to this path. |
 | `check` | | Run Dockerfile build checks first. Warnings are printed; errors fail the build. |
 | `check-warnings-as-errors` | | With `check`, fail on warnings too. |
-| `push-by-digest` | | Push without tags; write the digest to `digest-file`. |
-| `digest-file` | | Write the image digest to this path. |
+| `push-by-digest` | | Push the image by digest without applying tags; write the digest to `digest-file`. Sets `digest` and `digest-ref`, and no `image-refs`. |
+| `digest-file` | | Write the image digest to this path, whether or not the image is pushed. |
 | `buildkitd-config` | | Path to a `buildkitd.toml`, e.g. for a registry mirror or plain HTTP. |
 | `extra-args` | | Extra `docker buildx build` arguments. |
 | `retries` | `3` | Times to retry a build that fails while pushing. |
@@ -273,7 +273,8 @@ cache in a registry instead, use `cache-from` and `cache-to`:
 On Windows executors, `build` builds Windows container images with Docker's classic
 builder. The following arguments are not available on Windows: `platforms`, `cache-from`,
 `cache-to`, `sbom`, `sbom-file`, `provenance`, `secret-envs`, `check`, `push-by-digest`,
-`buildkitd-config`, and `load=false`.
+`buildkitd-config`, and `load=false`. `digest-file` needs `push`, and `digest` and
+`digest-ref` are set only when the image is pushed.
 
 For Linux images, use a docker executor with `setup_remote_docker`, a machine executor,
 or point `DOCKER_HOST` at a Linux daemon. macOS jobs also need `DOCKER_HOST`.
@@ -375,6 +376,7 @@ When each output is set:
 - `build` sets `digest` and `digest-ref` only when it pushes the image, with `push` or `push-by-digest`. A build that only loads the image locally sets neither. `digest-file` is written whether or not the image is pushed.
 - `merge` always pushes, so it always sets `digest` and `digest-ref`. The repository in `digest-ref` is the merged image's.
 - `build` sets `image-refs` to the tags it applied. With `push-by-digest` no tag is applied, so `image-refs` is not set.
+- `image-refs` is a list, so read one item with an index, e.g. `${{ steps.build.outputs.image-refs[0] }}`. Reading the whole list fails.
 
 Give the step an `id`, then read an output in a later step with
 `${{ steps.<id>.outputs.<name> }}`. This copies the pushed image to another tag by digest:

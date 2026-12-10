@@ -138,11 +138,7 @@ func finaliseBuild(ctx context.Context, f Flags, p plan) (Result, error) {
 		}
 	}
 
-	suffix := ""
-	if f.Push || f.PushByDigest {
-		suffix = " and pushed"
-	}
-	fmt.Fprintf(os.Stderr, "setup-docker: built %s%s\n", strings.Join(p.refs, ", "), suffix)
+	fmt.Fprintln(os.Stderr, buildSummary(f, p, digest))
 	fmt.Fprintf(os.Stderr, "setup-docker: digest %s\n", digest)
 
 	res := Result{Refs: p.refs}
@@ -154,6 +150,23 @@ func finaliseBuild(ctx context.Context, f Flags, p plan) (Result, error) {
 		res.DigestRef = digestRefFor(p.repository, digest)
 	}
 	return res, nil
+}
+
+// buildSummary describes what a build produced. A push-by-digest build applies
+// no tags, so it names the digest ref that was pushed instead.
+func buildSummary(f Flags, p plan, digest string) string {
+	switch {
+	case f.PushByDigest:
+		target := digestRefFor(p.repository, digest)
+		if target == "" {
+			target = p.repository
+		}
+		return "setup-docker: pushed " + target
+	case f.Push:
+		return "setup-docker: built " + strings.Join(p.refs, ", ") + " and pushed"
+	default:
+		return "setup-docker: built " + strings.Join(p.refs, ", ")
+	}
 }
 
 // runBuild executes docker buildx build, retrying on push failures.
