@@ -21,13 +21,13 @@ func TestSetOutputs(t *testing.T) {
 	}{
 		{
 			name: "pushed with tags",
-			res:  imagebuild.Result{Digest: "sha256:4f1c", Refs: []string{"reg/api:1.2.3", "reg/api:latest"}},
-			want: map[string]any{"digest": "sha256:4f1c", "image-refs": []string{"reg/api:1.2.3", "reg/api:latest"}},
+			res:  imagebuild.Result{Digest: "sha256:4f1c", DigestRef: "reg/api@sha256:4f1c", Refs: []string{"reg/api:1.2.3", "reg/api:latest"}},
+			want: map[string]any{"digest": "sha256:4f1c", "digest-ref": "reg/api@sha256:4f1c", "image-refs": []string{"reg/api:1.2.3", "reg/api:latest"}},
 		},
 		{
 			name: "pushed by digest",
-			res:  imagebuild.Result{Digest: "sha256:4f1c"},
-			want: map[string]any{"digest": "sha256:4f1c"},
+			res:  imagebuild.Result{Digest: "sha256:4f1c", DigestRef: "reg/api@sha256:4f1c"},
+			want: map[string]any{"digest": "sha256:4f1c", "digest-ref": "reg/api@sha256:4f1c"},
 		},
 		{
 			name: "loaded without a digest",

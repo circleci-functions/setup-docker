@@ -366,11 +366,18 @@ The merge job needs no Docker daemon (`setup_remote_docker` is not required).
 
 | Output | Type | Set by | Description |
 |---|---|---|---|
-| `digest` | string | `build`, `merge` | Digest of the image that was built or merged, e.g. `sha256:...`. Not set when the Windows classic builder builds without `push`. |
-| `image-refs` | list | `build`, `merge` | The image references that were built or merged, e.g. `myorg/app:latest`. |
+| `digest` | string | `build`, `merge` | Digest of the pushed image, e.g. `sha256:...`. |
+| `digest-ref` | string | `build`, `merge` | The pushed image as `<repository>@<digest>`, e.g. `docker.io/myorg/app@sha256:...`. The repository is the image with the registry applied and lowercased, without a tag. |
+| `image-refs` | list | `build`, `merge` | The image references that were tagged, e.g. `docker.io/myorg/app:latest`. |
+
+When each output is set:
+
+- `build` sets `digest` and `digest-ref` only when it pushes the image, with `push` or `push-by-digest`. A build that only loads the image locally sets neither. `digest-file` is written whether or not the image is pushed.
+- `merge` always pushes, so it always sets `digest` and `digest-ref`. The repository in `digest-ref` is the merged image's.
+- `build` sets `image-refs` to the tags it applied. With `push-by-digest` no tag is applied, so `image-refs` is not set.
 
 Give the step an `id`, then read an output in a later step with
-`${{ steps.<id>.outputs.<name> }}`:
+`${{ steps.<id>.outputs.<name> }}`. This copies the pushed image to another tag by digest:
 
 ```yaml
       - setup-docker/build:
@@ -379,7 +386,7 @@ Give the step an `id`, then read an output in a later step with
             image: myorg/app
             tags: latest
             push: true
-      - run: echo "Pushed ${{ steps.build.outputs.image-refs[0] }}@${{ steps.build.outputs.digest }}"
+      - run: docker buildx imagetools create -t myorg/app:stable ${{ steps.build.outputs.digest-ref }}
 ```
 
 ## Checking a built image's health

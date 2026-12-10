@@ -177,7 +177,7 @@ exit 0
 	t.Setenv("CIRCLE_SHA1", "abc123")
 
 	f := MergeFlags{
-		Image:      "myorg/app",
+		Image:      "MyOrg/app",
 		Registry:   "docker.io",
 		Tags:       "v1",
 		DigestsDir: dir,
@@ -187,6 +187,7 @@ exit 0
 	result, err := Merge(context.Background(), f)
 	assert.NilError(t, err)
 	assert.Check(t, cmp.Equal(result.Digest, testDigestM))
+	assert.Check(t, cmp.Equal(result.DigestRef, "docker.io/myorg/app@"+testDigestM))
 
 	lines := readLog(t, logFile)
 	createCount := 0

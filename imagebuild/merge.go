@@ -122,7 +122,7 @@ func Merge(ctx context.Context, f MergeFlags) (Result, error) {
 		len(platforms), strings.Join(platforms, ", "), strings.Join(imgRefs, ", "))
 	fmt.Fprintf(os.Stderr, "setup-docker: digest %s\n", digest)
 
-	return Result{Refs: imgRefs, Digest: digest}, nil
+	return Result{Refs: imgRefs, Digest: digest, DigestRef: digestRefFor(repo, digest)}, nil
 }
 
 // runMerge runs docker with args, retrying on failure up to retries times.

@@ -17,8 +17,20 @@ import (
 
 // Result holds the outcome of a successful build.
 type Result struct {
-	Refs   []string
+	// Refs lists the image references that were applied as tags.
+	Refs []string
+	// Digest is the digest of the pushed image. It is empty when nothing was pushed.
 	Digest string
+	// DigestRef is the pushed image as <repository>@<digest>. It is empty when Digest is.
+	DigestRef string
+}
+
+// digestRefFor returns repo@digest, or "" when there is no digest.
+func digestRefFor(repo, digest string) string {
+	if digest == "" {
+		return ""
+	}
+	return repo + "@" + digest
 }
 
 // Build builds a container image according to f and returns the result.
@@ -99,6 +111,7 @@ func prepareBuild(ctx context.Context, f Flags) (plan, error) {
 	return plan{
 		builder:            builder,
 		refs:               imgRefs,
+		repository:         repository(f.Image, f.Registry),
 		load:               loadFor(f),
 		metadataFile:       metaFile.Name(),
 		sbomGen:            sbomScannerImage,
@@ -132,7 +145,15 @@ func finaliseBuild(ctx context.Context, f Flags, p plan) (Result, error) {
 	fmt.Fprintf(os.Stderr, "setup-docker: built %s%s\n", strings.Join(p.refs, ", "), suffix)
 	fmt.Fprintf(os.Stderr, "setup-docker: digest %s\n", digest)
 
-	return Result{Refs: p.refs, Digest: digest}, nil
+	res := Result{Refs: p.refs}
+	if f.PushByDigest {
+		res.Refs = nil
+	}
+	if f.Push || f.PushByDigest {
+		res.Digest = digest
+		res.DigestRef = digestRefFor(p.repository, digest)
+	}
+	return res, nil
 }
 
 // runBuild executes docker buildx build, retrying on push failures.
