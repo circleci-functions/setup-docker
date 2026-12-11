@@ -127,7 +127,7 @@ func buildClassic(ctx context.Context, f Flags, imgRefs []string) (Result, error
 		fmt.Fprintf(os.Stderr, "setup-docker: digest %s\n", digest)
 	}
 
-	return Result{Refs: imgRefs, Digest: digest}, nil
+	return Result{Refs: imgRefs, Digest: digest, DigestRef: digestRefFor(repository(f.Image, f.Registry), digest)}, nil
 }
 
 func pushAllClassic(ctx context.Context, retries int, imgRefs []string) (string, error) {

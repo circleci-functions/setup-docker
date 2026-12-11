@@ -12,6 +12,7 @@ import (
 type plan struct {
 	builder            string
 	refs               []string
+	repository         string
 	load               bool
 	metadataFile       string
 	sbomGen            string
@@ -21,8 +22,7 @@ type plan struct {
 // refs computes the full image references (registry/image:tag) from flags and a SHA.
 // sha is the value of CIRCLE_SHA1; it is used as the default tag when Tags is empty.
 func refs(f Flags, sha string) ([]string, error) {
-	repo := applyRegistry(f.Image, f.Registry)
-	repo = strings.ToLower(repo)
+	repo := repository(f.Image, f.Registry)
 
 	tags, err := parseTags(f.Tags, sha)
 	if err != nil {
@@ -34,6 +34,13 @@ func refs(f Flags, sha string) ([]string, error) {
 		out[i] = repo + ":" + sanitiseTag(t)
 	}
 	return out, nil
+}
+
+// repository returns the image name with the registry applied and lowercased,
+// without a tag. It is the repository that refs tags and that digests are
+// pushed to.
+func repository(image, registry string) string {
+	return strings.ToLower(applyRegistry(image, registry))
 }
 
 // applyRegistry prefixes registry to image when the image's first path component

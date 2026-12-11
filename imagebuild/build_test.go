@@ -387,9 +387,82 @@ esac
 
 	result, err := Build(ctx, f)
 	assert.NilError(t, err)
-	assert.Equal(t, result.Digest, "sha256:deadbeef")
+	assert.Equal(t, result.Digest, "")
 
 	got, err := os.ReadFile(digestFile) //nolint:gosec
 	assert.NilError(t, err)
 	assert.Equal(t, string(got), "sha256:deadbeef")
+}
+
+func finaliseBuildPlan(t *testing.T, metadata string) plan {
+	t.Helper()
+	metaFile := filepath.Join(t.TempDir(), "meta.json")
+	assert.NilError(t, os.WriteFile(metaFile, []byte(metadata), 0600))
+	imgRefs, err := refs(Flags{Image: "MyOrg/App", Registry: "ghcr.io"}, "abc123")
+	assert.NilError(t, err)
+	return plan{
+		refs:         imgRefs,
+		repository:   repository("MyOrg/App", "ghcr.io"),
+		metadataFile: metaFile,
+	}
+}
+
+func TestFinaliseBuild_Outputs(t *testing.T) {
+	const metadata = `{"containerimage.digest":"sha256:deadbeef"}`
+
+	cases := []struct {
+		name  string
+		flags Flags
+		want  Result
+	}{
+		{
+			name:  "push",
+			flags: Flags{Push: true},
+			want: Result{
+				Refs:      []string{"ghcr.io/myorg/app:abc123"},
+				Digest:    "sha256:deadbeef",
+				DigestRef: "ghcr.io/myorg/app@sha256:deadbeef",
+			},
+		},
+		{
+			name:  "push by digest lists no refs",
+			flags: Flags{PushByDigest: true},
+			want: Result{
+				Digest:    "sha256:deadbeef",
+				DigestRef: "ghcr.io/myorg/app@sha256:deadbeef",
+			},
+		},
+		{
+			name:  "not pushed sets no digest",
+			flags: Flags{},
+			want:  Result{Refs: []string{"ghcr.io/myorg/app:abc123"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := finaliseBuild(context.Background(), tc.flags, finaliseBuildPlan(t, metadata))
+			assert.NilError(t, err)
+			assert.DeepEqual(t, got, tc.want)
+		})
+	}
+}
+
+func TestFinaliseBuild_DigestFileWrittenWhenNotPushed(t *testing.T) {
+	digestFile := filepath.Join(t.TempDir(), "digest.txt")
+	got, err := finaliseBuild(context.Background(), Flags{DigestFile: digestFile},
+		finaliseBuildPlan(t, `{"containerimage.digest":"sha256:deadbeef"}`))
+	assert.NilError(t, err)
+	assert.Equal(t, got.Digest, "")
+	data, err := os.ReadFile(digestFile) //nolint:gosec
+	assert.NilError(t, err)
+	assert.Equal(t, string(data), "sha256:deadbeef")
+}
+
+func TestBuildSummary(t *testing.T) {
+	p := plan{refs: []string{"ghcr.io/myorg/app:abc123"}, repository: "ghcr.io/myorg/app"}
+	const digest = "sha256:deadbeef"
+
+	assert.Equal(t, buildSummary(Flags{}, p, digest), "setup-docker: built ghcr.io/myorg/app:abc123")
+	assert.Equal(t, buildSummary(Flags{Push: true}, p, digest), "setup-docker: built ghcr.io/myorg/app:abc123 and pushed")
+	assert.Equal(t, buildSummary(Flags{PushByDigest: true}, p, digest), "setup-docker: pushed ghcr.io/myorg/app@sha256:deadbeef")
 }
