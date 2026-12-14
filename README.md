@@ -11,7 +11,7 @@ Use this function instead of the `circleci/docker` orb.
 version: 2.1
 
 functions:
-  setup-docker: github.com/circleci-functions/setup-docker@v0.1.0
+  setup-docker: github.com/circleci-functions/setup-docker@v0.7.0
 
 jobs:
   test:
@@ -293,7 +293,7 @@ job, then a final job publishes a single tag that works everywhere.
 version: 2.1
 
 functions:
-  setup-docker: github.com/circleci-functions/setup-docker@v0.1.0
+  setup-docker: github.com/circleci-functions/setup-docker@v0.7.0
 
 jobs:
   build-amd64:
