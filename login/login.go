@@ -27,6 +27,7 @@ type Config struct {
 	CredentialsStore         bool
 	CredentialsHelper        string
 	CredentialsHelperVersion string
+	SkipECRHelperInstall     bool // negative so the zero value still installs the helper
 	GCPKeyEnv                string
 	DownloadURL              string
 }
@@ -42,7 +43,14 @@ func Login(ctx context.Context, ins install.Installer, p install.Platform, cfg C
 	return loginPassword(ctx, ins, p, cfg)
 }
 
-func loginECR(ctx context.Context, ins install.Installer, p install.Platform, cfg Config) error {
+func ensureECRHelper(ctx context.Context, ins install.Installer, p install.Platform, cfg Config) error {
+	const binName = "docker-credential-ecr-login"
+	if cfg.SkipECRHelperInstall {
+		if _, err := exec.LookPath(binName); err != nil {
+			return fmt.Errorf("install-ecr-helper is false: %w", err)
+		}
+		return nil
+	}
 	base := ecrLoginBase
 	if cfg.DownloadURL != "" {
 		base = cfg.DownloadURL
@@ -52,10 +60,16 @@ func loginECR(ctx context.Context, ins install.Installer, p install.Platform, cf
 	if err != nil {
 		return err
 	}
-	binName := "docker-credential-ecr-login"
 	dest := filepath.Join(ins.CacheDir, "ecr-login", version, p.Exe(binName))
 	if _, err := ins.InstallBinary(ctx, binURL, sumsURL, binName, dest, []string{p.Exe(binName)}); err != nil {
 		return fmt.Errorf("install ecr-login: %w", err)
+	}
+	return nil
+}
+
+func loginECR(ctx context.Context, ins install.Installer, p install.Platform, cfg Config) error {
+	if err := ensureECRHelper(ctx, ins, p, cfg); err != nil {
+		return err
 	}
 	dcfg, err := readDockerConfig()
 	if err != nil {
