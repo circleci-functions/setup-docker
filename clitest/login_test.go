@@ -3,6 +3,7 @@ package clitest_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -133,6 +134,45 @@ exit 1
 	assert.NilError(t, readErr, "config.json must exist: %s", configPath)
 	assert.Assert(t, cmp.Contains(string(data), "ecr-login"), "config must contain ecr-login: %s", string(data))
 	assert.Assert(t, cmp.Contains(string(data), ecrRegistry), "config must contain registry: %s", string(data))
+}
+
+// TestCLI_Login_ECRPreinstalledHelper: --install-ecr-helper=false uses the helper on PATH and downloads nothing.
+func TestCLI_Login_ECRPreinstalledHelper(t *testing.T) {
+	skipLoginOnWindows(t)
+	s, run := sandbox(t)
+	const registry = "123456789012.dkr.ecr.us-east-1.amazonaws.com"
+	helper := filepath.Join(s.BinDir, "docker-credential-ecr-login")
+	assert.NilError(t, os.WriteFile(helper, fakeScript("preinstalled"), 0o755))
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected ECR helper download: %s", r.URL.Path)
+	}))
+	defer srv.Close()
+
+	out, err := run(t, map[string]string{"PATH": s.BinDir}, "login",
+		"--registry", registry, "--install-ecr-helper=false", "--download-url", srv.URL)
+	assert.NilError(t, err, "ECR login failed:\n%s", out)
+
+	data, err := os.ReadFile(filepath.Join(s.Home, ".docker", "config.json"))
+	assert.NilError(t, err)
+	var config struct {
+		CredHelpers map[string]string `json:"credHelpers"`
+	}
+	assert.NilError(t, json.Unmarshal(data, &config))
+	assert.Equal(t, config.CredHelpers[registry], "ecr-login")
+}
+
+// TestCLI_Login_ECRMissingHelper: --install-ecr-helper=false with no helper on PATH fails before writing Docker config.
+func TestCLI_Login_ECRMissingHelper(t *testing.T) {
+	skipLoginOnWindows(t)
+	s, run := sandbox(t)
+	out, err := run(t, map[string]string{"PATH": s.BinDir}, "login",
+		"--registry", "123456789012.dkr.ecr.us-east-1.amazonaws.com", "--install-ecr-helper=false",
+		"--download-url", newECRServer(t).URL)
+	assert.Assert(t, err != nil)
+	assert.Assert(t, cmp.Contains(out, "install-ecr-helper is false"))
+	assert.Assert(t, cmp.Contains(out, "docker-credential-ecr-login"))
+	_, err = os.Stat(filepath.Join(s.Home, ".docker", "config.json"))
+	assert.Assert(t, os.IsNotExist(err))
 }
 
 // TestCLI_Login_MissingPassword: missing password env exits non-zero and output does not name the value.

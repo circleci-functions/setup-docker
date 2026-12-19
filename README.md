@@ -125,6 +125,7 @@ the existing credentials are used. Login fails straight away if no token can be 
 | `credentials-store` | | Store credentials with a credential helper instead of in the Docker config file. |
 | `credentials-helper` | | Credential helper to use (`pass` or `osxkeychain`). Empty picks `pass` on Linux and `osxkeychain` on macOS. |
 | `credentials-helper-version` | | Credential helper version. Empty installs the pinned version. |
+| `install-ecr-helper` | `true` | For Amazon ECR: install the credential helper. Set to `false` to require `docker-credential-ecr-login` on `PATH`. |
 | `gcp-key-env` | `GCLOUD_SERVICE_KEY` | For Artifact Registry: name of the environment variable holding a service account key. Not needed if Google credentials are already set up. |
 
 ## Remote Docker
